@@ -30,10 +30,11 @@
 # DATABASE
 #--------------------------------------------------------------------
 
-# database.default.hostname = localhost
-# database.default.database = ci4
-# database.default.username = root
-# database.default.password = root
+APP_BASE_URL=https://dinac-worksync.mrsr.my.id/
+DB_DATABASE=db_worksync
+DB_USERNAME=user_ci4
+DB_PASSWORD=PasswordDbKuat123
+DB_ROOT_PASSWORD=PasswordRootKuat123
 # database.default.DBDriver = MySQLi
 # database.default.DBPrefix =
 # database.default.port = 3306
