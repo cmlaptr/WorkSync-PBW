@@ -2,55 +2,61 @@
 
 namespace App\Controllers;
 
+use App\Models\DivisiModel;
 use App\Models\KategoriModel;
 
 class KategoriController extends BaseController
 {
-    protected KategoriModel $kategoriModel;
-
-    public function __construct()
-    {
-        $this->kategoriModel = new KategoriModel();
-    }
-
     public function index()
     {
-        $data = [
-            'title'    => 'Kelola Kategori',
-            'kategori' => $this->kategoriModel->orderBy('nama_kategori', 'ASC')->findAll(),
-        ];
+        $idUser = (int) session()->get('id_user');
+        $divisi = (new DivisiModel())->getDivisiByPJ($idUser);
 
-        return view('kategori/index', $data);
+        if (! $divisi) {
+            return redirect()->to('/dashboard')->with('error', 'Akun Anda belum ditetapkan sebagai Penanggung Jawab di divisi manapun.');
+        }
+
+        return view('kategori/index', [
+            'title'    => 'Kategori Tugas Divisi',
+            'divisi'   => $divisi,
+            'kategori' => (new KategoriModel())->getByDivisi((int) $divisi['id_divisi']),
+        ]);
     }
 
     public function store()
     {
-        $data = ['nama_kategori' => $this->request->getPost('nama_kategori')];
+        $idUser = (int) session()->get('id_user');
+        $divisi = (new DivisiModel())->getDivisiByPJ($idUser);
 
-        if (! $this->kategoriModel->insert($data)) {
-            return redirect()->back()->withInput()->with('errors', $this->kategoriModel->errors());
+        if (! $divisi) {
+            return redirect()->to('/dashboard')->with('error', 'Anda tidak memiliki divisi aktif.');
         }
 
-        return redirect()->to('/kategori')->with('success', 'Kategori berhasil ditambahkan.');
-    }
-
-    public function update(int $idKategori)
-    {
-        $data = [
-            'id_kategori'   => $idKategori,
-            'nama_kategori' => $this->request->getPost('nama_kategori'),
-        ];
-
-        if (! $this->kategoriModel->save($data)) {
-            return redirect()->back()->withInput()->with('errors', $this->kategoriModel->errors());
+        $namaKategori = trim((string) $this->request->getPost('nama_kategori'));
+        if ($namaKategori === '') {
+            return redirect()->back()->with('error', 'Nama kategori wajib diisi.');
         }
 
-        return redirect()->to('/kategori')->with('success', 'Kategori berhasil diperbarui.');
+        (new KategoriModel())->insert([
+            'nama_kategori' => $namaKategori,
+            'id_divisi'     => $divisi['id_divisi'],
+        ]);
+
+        return redirect()->to('/kategori')->with('success', 'Kategori berhasil ditambahkan untuk divisi ' . $divisi['nama_divisi'] . '.');
     }
 
-    public function delete(int $idKategori)
+    public function delete(int $id)
     {
-        $this->kategoriModel->delete($idKategori);
-        return redirect()->to('/kategori')->with('success', 'Kategori berhasil dihapus.');
+        $idUser        = (int) session()->get('id_user');
+        $divisi        = (new DivisiModel())->getDivisiByPJ($idUser);
+        $kategoriModel = new KategoriModel();
+        $kategori      = $kategoriModel->find($id);
+
+        if ($kategori && $divisi && (int) $kategori['id_divisi'] === (int) $divisi['id_divisi']) {
+            $kategoriModel->delete($id);
+            return redirect()->to('/kategori')->with('success', 'Kategori berhasil dihapus.');
+        }
+
+        return redirect()->to('/kategori')->with('error', 'Tidak dapat menghapus kategori divisi lain.');
     }
 }

@@ -2,63 +2,70 @@
 
 namespace App\Controllers;
 
+use App\Models\DivisiModel;
 use App\Models\UserModel;
 
 class UserController extends BaseController
 {
-    protected UserModel $userModel;
-
-    public function __construct()
-    {
-        $this->userModel = new UserModel();
-    }
-
     public function index()
     {
-        $db    = \Config\Database::connect();
-        $roles = $db->table('roles')->get()->getResultArray();
+        $db = \Config\Database::connect();
 
-        $data = [
-            'title' => 'Kelola Pengguna',
-            'users' => $this->userModel->getAllUsersWithRoles(),
-            'roles' => $roles,
-        ];
-
-        return view('users/index', $data);
+        return view('users/index', [
+            'title'  => 'Manajemen Pengguna',
+            'users'  => (new UserModel())->getUsersWithRole(),
+            'roles'  => $db->table('roles')->get()->getResultArray(),
+            'divisi' => (new DivisiModel())->findAll(),
+        ]);
     }
 
     public function store()
     {
-        $userData = [
-            'nama'     => $this->request->getPost('nama'),
-            'email'    => $this->request->getPost('email'),
-            'password' => $this->request->getPost('password'),
+        $rules = [
+            'nama'     => 'required|min_length[3]|max_length[100]',
+            'email'    => 'required|valid_email|is_unique[users.email]',
+            'password' => 'required|min_length[6]',
+            'id_role'  => 'required|integer',
         ];
-        $idRole = (int) $this->request->getPost('id_role');
 
-        // Validasi input sebelum transaksi
-        if (! $this->userModel->validate($userData)) {
-            return redirect()->back()->withInput()->with('errors', $this->userModel->errors());
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        if (! in_array($idRole, [1, 2], true)) {
-            return redirect()->back()->withInput()->with('error', 'Role pengguna tidak valid.');
+        $userModel = new UserModel();
+        $idDivisi  = $this->request->getPost('id_divisi') ?: null;
+        $idRole    = (int) $this->request->getPost('id_role');
+
+        $userModel->insert([
+            'nama'      => $this->request->getPost('nama'),
+            'email'     => $this->request->getPost('email'),
+            'password'  => password_hash((string) $this->request->getPost('password'), PASSWORD_DEFAULT),
+            'id_divisi' => $idDivisi,
+        ]);
+
+        $idUserBaru = (int) $userModel->getInsertID();
+
+        $db = \Config\Database::connect();
+        $db->table('user_roles')->insert([
+            'id_user' => $idUserBaru,
+            'id_role' => $idRole,
+        ]);
+
+        // Jika role adalah Penanggung Jawab dan memilih divisi, jadikan ia PJ di divisi tersebut
+        if ($idRole === 3 && $idDivisi !== null) {
+            (new DivisiModel())->update($idDivisi, ['id_penanggung_jawab' => $idUserBaru]);
         }
 
-        if (! $this->userModel->createUserWithRole($userData, $idRole)) {
-            return redirect()->back()->withInput()->with('error', 'Gagal menyimpan pengguna baru.');
-        }
-
-        return redirect()->to('/users')->with('success', 'Pengguna berhasil ditambahkan.');
+        return redirect()->to('/users')->with('success', 'Pengguna baru berhasil ditambahkan.');
     }
 
-    public function delete(int $idUser)
+    public function delete(int $id)
     {
-        if ($idUser === (int) session()->get('id_user')) {
-            return redirect()->to('/users')->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+        if ($id === (int) session()->get('id_user')) {
+            return redirect()->to('/users')->with('error', 'Tidak dapat menghapus akun sendiri.');
         }
 
-        $this->userModel->delete($idUser);
+        (new UserModel())->delete($id);
         return redirect()->to('/users')->with('success', 'Pengguna berhasil dihapus.');
     }
 }

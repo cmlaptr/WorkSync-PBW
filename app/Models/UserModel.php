@@ -10,7 +10,7 @@ class UserModel extends Model
     protected $primaryKey       = 'id_user';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $allowedFields    = ['nama', 'email', 'password'];
+    protected $allowedFields    = ['nama', 'email', 'password', 'id_divisi'];
 
     protected $useTimestamps = true;
     protected $createdField  = 'created_at';
@@ -74,5 +74,25 @@ class UserModel extends Model
 
         $this->db->transComplete();
         return $this->db->transStatus();
+    }
+
+    public function getUsersWithRole(): array
+    {
+        return $this->select('users.*, roles.id_role, roles.nama_role, divisi.nama_divisi')
+            ->join('user_roles', 'user_roles.id_user = users.id_user', 'left')
+            ->join('roles', 'roles.id_role = user_roles.id_role', 'left')
+            ->join('divisi', 'divisi.id_divisi = users.id_divisi', 'left')
+            ->orderBy('users.nama', 'ASC')
+            ->findAll();
+    }
+
+    public function getAnggotaByDivisi(int $idDivisi): array
+    {
+        return $this->select('users.*')
+            ->join('user_roles', 'user_roles.id_user = users.id_user')
+            ->where('users.id_divisi', $idDivisi)
+            ->where('user_roles.id_role', 2) // 2 = Anggota
+            ->orderBy('users.nama', 'ASC')
+            ->findAll();
     }
 }

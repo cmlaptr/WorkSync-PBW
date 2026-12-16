@@ -2,7 +2,10 @@
 
 namespace App\Controllers;
 
+use App\Models\DivisiModel;
 use App\Models\KategoriModel;
+use App\Models\NotifikasiModel;
+use App\Models\PengumpulanModel;
 use App\Models\RiwayatStatusModel;
 use App\Models\TugasModel;
 use App\Models\UserModel;
@@ -11,208 +14,334 @@ class TugasController extends BaseController
 {
     protected TugasModel $tugasModel;
     protected RiwayatStatusModel $riwayatModel;
+    protected PengumpulanModel $pengumpulanModel;
+    protected DivisiModel $divisiModel;
+    protected NotifikasiModel $notifModel;
 
     public function __construct()
     {
-        $this->tugasModel   = new TugasModel();
-        $this->riwayatModel = new RiwayatStatusModel();
+        $this->tugasModel       = new TugasModel();
+        $this->riwayatModel     = new RiwayatStatusModel();$this->pengumpulanModel = new PengumpulanModel();
+        $this->divisiModel      = new DivisiModel();$this->notifModel       = new NotifikasiModel();
     }
 
     public function index()
     {
-        $role       = session()->get('nama_role');
-        $idUser     = (int) session()->get('id_user');
-        $filterUser = ($role === 'Admin') ? null : $idUser;
+        $idUser = (int) session()->get('id_user');$role   = (string) session()->get('nama_role');
 
-        $data = [
-            'title' => 'Daftar Tugas',
-            'tugas' => $this->tugasModel->getTugasLengkap($filterUser),
-        ];
-
-        return view('tugas/index', $data);
-    }
-
-    public function detail(int $idTugas)
-    {
-        $tugas = $this->tugasModel->select('
-                tugas.*,
-                kategori.nama_kategori,
-                pembuat.nama AS nama_pembuat,
-                pj.nama AS nama_penanggung_jawab
-            ')
-            ->join('kategori', 'kategori.id_kategori = tugas.id_kategori', 'left')
-            ->join('users AS pembuat', 'pembuat.id_user = tugas.id_pembuat', 'left')
-            ->join('users AS pj', 'pj.id_user = tugas.id_penanggung_jawab', 'left')
-            ->where('tugas.id_tugas', $idTugas)
-            ->first();
-
-        if (! $tugas) {
-            return redirect()->to('/tugas')->with('error', 'Data tugas tidak ditemukan.');
+        $divisiPJ = null;
+        if ($role === 'Penanggung Jawab') {$divisiPJ = $this->divisiModel->getDivisiByPJ($idUser);
         }
 
-        // Batasi anggota agar hanya bisa membuka detail tugas yang ditugaskan kepadanya
-        if (session()->get('nama_role') !== 'Admin' && (int) $tugas['id_penanggung_jawab'] !== (int) session()->get('id_user')) {
-            return redirect()->to('/tugas')->with('error', 'Anda tidak memiliki akses ke tugas ini.');
-        }
-
-        $data = [
-            'title'   => 'Detail Tugas',
-            'tugas'   => $tugas,
-            'riwayat' => $this->riwayatModel->getRiwayatByTugas($idTugas),
-        ];
-
-        return view('tugas/detail', $data);
-    }
-
-    public function create()
-    {
-        $kategoriModel = new KategoriModel();
-        $userModel     = new UserModel();
-
-        $data = [
-            'title'    => 'Tambah Tugas Baru',
-            'kategori' => $kategoriModel->findAll(),
-            'users'    => $userModel->getAllUsersWithRoles(),
-        ];
-
-        return view('tugas/create', $data);
-    }
-
-    public function store()
-    {
-        $idKategori        = $this->request->getPost('id_kategori');
-        $idPenanggungJawab = $this->request->getPost('id_penanggung_jawab');
-
-        $dataSimpan = [
-            'judul'               => $this->request->getPost('judul'),
-            'deskripsi'           => $this->request->getPost('deskripsi'),
-            'id_kategori'         => ! empty($idKategori) ? (int) $idKategori : null,
-            'id_pembuat'          => (int) session()->get('id_user'),
-            'id_penanggung_jawab' => ! empty($idPenanggungJawab) ? (int) $idPenanggungJawab : null,
-            'deadline'            => $this->request->getPost('deadline'),
-            'prioritas'           => $this->request->getPost('prioritas') ?? 'sedang',
-            'status'              => 'belum',
-        ];
-
-        if (! $this->tugasModel->insert($dataSimpan)) {
-            return redirect()->back()->withInput()->with('errors', $this->tugasModel->errors());
-        }
-
-        $idTugasBaru = $this->tugasModel->getInsertID();
-
-        // Catat riwayat status awal saat tugas dibuat
-        $this->riwayatModel->insert([
-            'id_tugas'    => $idTugasBaru,
-            'id_user'     => (int) session()->get('id_user'),
-            'status_lama' => null,
-            'status_baru' => 'belum',
+        return view('tugas/index', [
+            'title'    => 'Daftar Tugas',
+            'tugas'    => $this->tugasModel->getTugasLengkap($idUser,$role),
+            'divisiPJ' => $divisiPJ,
         ]);
-
-        return redirect()->to('/tugas')->with('success', 'Tugas berhasil ditambahkan.');
     }
 
-    public function edit(int $idTugas)
+    public function detail(int $id)
     {
-        $tugas = $this->tugasModel->find($idTugas);
-        if (! $tugas) {
-            return redirect()->to('/tugas')->with('error', 'Data tugas tidak ditemukan.');
-        }
-
-        $kategoriModel = new KategoriModel();
-        $userModel     = new UserModel();
-
-        $data = [
-            'title'    => 'Edit Tugas',
-            'tugas'    => $tugas,
-            'kategori' => $kategoriModel->findAll(),
-            'users'    => $userModel->getAllUsersWithRoles(),
-        ];
-
-        return view('tugas/edit', $data);
-    }
-
-    public function update(int $idTugas)
-    {
-        $tugasLama = $this->tugasModel->find($idTugas);
-        if (! $tugasLama) {
-            return redirect()->to('/tugas')->with('error', 'Data tugas tidak ditemukan.');
-        }
-
-        $idKategori        = $this->request->getPost('id_kategori');
-        $idPenanggungJawab = $this->request->getPost('id_penanggung_jawab');
-        $statusBaru        = $this->request->getPost('status');
-
-        $dataUpdate = [
-            'judul'               => $this->request->getPost('judul'),
-            'deskripsi'           => $this->request->getPost('deskripsi'),
-            'id_kategori'         => ! empty($idKategori) ? (int) $idKategori : null,
-            'id_pembuat'          => $tugasLama['id_pembuat'],
-            'id_penanggung_jawab' => ! empty($idPenanggungJawab) ? (int) $idPenanggungJawab : null,
-            'deadline'            => $this->request->getPost('deadline'),
-            'prioritas'           => $this->request->getPost('prioritas'),
-            'status'              => $statusBaru,
-        ];
-
-        if (! $this->tugasModel->update($idTugas, $dataUpdate)) {
-            return redirect()->back()->withInput()->with('errors', $this->tugasModel->errors());
-        }
-
-        // Jika status ikut diubah saat edit, catat ke riwayat_status
-        if ($tugasLama['status'] !== $statusBaru) {
-            $this->riwayatModel->insert([
-                'id_tugas'    => $idTugas,
-                'id_user'     => (int) session()->get('id_user'),
-                'status_lama' => $tugasLama['status'],
-                'status_baru' => $statusBaru,
-            ]);
-        }
-
-        return redirect()->to('/tugas')->with('success', 'Data tugas berhasil diperbarui.');
-    }
-
-    /**
-     * Endpoint khusus untuk mengubah progres status tugas (dapat dilakukan Anggota maupun Admin)
-     */
-    public function updateStatus(int $idTugas)
-    {
-        $tugas = $this->tugasModel->find($idTugas);
+        $tugas = $this->tugasModel->getDetailTugas($id);
         if (! $tugas) {
             return redirect()->to('/tugas')->with('error', 'Tugas tidak ditemukan.');
         }
 
-        $role   = session()->get('nama_role');
-        $idUser = (int) session()->get('id_user');
+        $idUser = (int) session()->get('id_user');$role   = (string) session()->get('nama_role');
 
-        if ($role !== 'Admin' && (int) $tugas['id_penanggung_jawab'] !== $idUser) {
-            return redirect()->to('/tugas')->with('error', 'Anda tidak berhak mengubah status tugas ini.');
+        $isPelaksana = ($idUser === (int) $tugas['id_pelaksana']);$isReviewer  = ($idUser === (int)$tugas['id_penanggung_jawab']);
+        $isAdmin     = ($role === 'Admin');
+
+        if (! $isAdmin && ! $isPelaksana && !$isReviewer) {
+            return redirect()->to('/tugas')->with('error', 'Anda tidak memiliki akses ke tugas ini.');
         }
 
-        $statusBaru = $this->request->getPost('status');
-        if (! in_array($statusBaru, ['belum', 'proses', 'selesai'], true)) {
-            return redirect()->back()->with('error', 'Nilai status tidak valid.');
+        return view('tugas/detail', [
+            'title'       => 'Detail Tugas',
+            'tugas'       => $tugas,
+            'riwayat'     => $this->riwayatModel->getRiwayatByTugas($id),
+            'pengumpulan' => $this->pengumpulanModel->getByTugas($id),
+            'isPelaksana' => $isPelaksana,
+            'isReviewer'  => $isReviewer,
+            'isAdmin'     => $isAdmin,
+        ]);
+    }
+
+    /**
+     * KHUSUS PENANGGUNG JAWAB: Form buat tugas otomatis sesuai divisinya
+     */
+    public function create()
+    {
+        $idUser = (int) session()->get('id_user');$divisi = $this->divisiModel->getDivisiByPJ($idUser);
+
+        if (! $divisi) {
+            return redirect()->to('/tugas')->with('error', 'Akun Anda belum ditetapkan sebagai Penanggung Jawab di divisi manapun. Hubungi Admin.');
         }
 
-        if ($tugas['status'] !== $statusBaru) {
-            $this->tugasModel->update($idTugas, ['status' => $statusBaru]);
+        return view('tugas/create', [
+            'title'    => 'Tambah Tugas Divisi',
+            'divisi'   => $divisi,
+            'kategori' => (new KategoriModel())->getByDivisi((int) $divisi['id_divisi']),
+            'anggota'  => (new UserModel())->getAnggotaByDivisi((int) $divisi['id_divisi']),
+        ]);
+    }
 
-            $this->riwayatModel->insert([
-                'id_tugas'    => $idTugas,
-                'id_user'     => $idUser,
-                'status_lama' => $tugas['status'],
-                'status_baru' => $statusBaru,
+    public function store()
+    {
+        $idUser = (int) session()->get('id_user');$divisi = $this->divisiModel->getDivisiByPJ($idUser);
+
+        if (! $divisi) {
+            return redirect()->to('/tugas')->with('error', 'Anda tidak memiliki divisi aktif.');
+        }
+
+        $data = [
+            'judul'               => $this->request->getPost('judul'),
+            'deskripsi'           => $this->request->getPost('deskripsi'),
+            'id_kategori'         => $this->request->getPost('id_kategori') ?: null,
+            'id_divisi'           => $divisi['id_divisi'],
+            'id_pembuat'          => $idUser,
+            'id_pelaksana'        => $this->request->getPost('id_pelaksana'),
+            'id_penanggung_jawab' => $idUser,
+            'deadline'            => $this->request->getPost('deadline'),
+            'prioritas'           => $this->request->getPost('prioritas'),
+            'status'              => 'belum',
+        ];
+
+        if (! $this->tugasModel->insert($data)) {
+            return redirect()->back()->withInput()->with('errors', $this->tugasModel->errors());
+        }
+
+        $idTugasBaru = (int)$this->tugasModel->getInsertID();
+
+        $this->riwayatModel->insert([
+            'id_tugas'          => $idTugasBaru,
+            'id_user'           => $idUser,
+            'status_lama'       => null,
+            'status_baru'       => 'belum',
+            'tanggal_perubahan' => date('Y-m-d H:i:s'),
+        ]);
+
+        // Kirim notifikasi tugas baru ke Anggota pelaksana
+        $this->notifModel->insert([
+            'id_user'  => $data['id_pelaksana'],
+            'id_tugas' => $idTugasBaru,
+            'judul'    => 'Tugas Baru (' . $divisi['nama_divisi'] . ')',
+            'pesan'    => 'Anda ditugaskan mengerjakan: "' . $data['judul'] . '" (Deadline: ' . $data['deadline'] . ').',
+            'tipe'     => 'info',
+        ]);
+
+        return redirect()->to('/tugas')->with('success', 'Tugas berhasil dibuat dan notifikasi dikirim ke anggota.');
+    }
+
+    public function edit(int $id)
+    {
+        $idUser = (int) session()->get('id_user');$tugas  = $this->tugasModel->find($id);
+
+        if (! $tugas || (int) $tugas['id_penanggung_jawab'] !==$idUser) {
+            return redirect()->to('/tugas')->with('error', 'Tugas tidak ditemukan atau bukan wewenang divisi Anda.');
+        }
+
+        $divisi = $this->divisiModel->find($tugas['id_divisi']);
+
+        return view('tugas/edit', [
+            'title'    => 'Edit Tugas',
+            'tugas'    => $tugas,
+            'divisi'   => $divisi,
+            'kategori' => (new KategoriModel())->getByDivisi((int) $tugas['id_divisi']),
+            'anggota'  => (new UserModel())->getAnggotaByDivisi((int) $tugas['id_divisi']),
+        ]);
+    }
+
+    public function update(int $id)
+    {
+        $idUser    = (int) session()->get('id_user');$tugasLama = $this->tugasModel->find($id);
+
+        if (! $tugasLama || (int) $tugasLama['id_penanggung_jawab'] !==$idUser) {
+            return redirect()->to('/tugas')->with('error', 'Akses ditolak.');
+        }
+
+        $data = [
+            'judul'               => $this->request->getPost('judul'),
+            'deskripsi'           => $this->request->getPost('deskripsi'),
+            'id_kategori'         => $this->request->getPost('id_kategori') ?: null,
+            'id_pelaksana'        => $this->request->getPost('id_pelaksana'),
+            'id_penanggung_jawab' => $idUser,
+            'deadline'            => $this->request->getPost('deadline'),
+            'prioritas'           => $this->request->getPost('prioritas'),
+            'status'              => $this->request->getPost('status'),
+        ];
+
+        if (! $this->tugasModel->update($id,$data)) {
+            return redirect()->back()->withInput()->with('errors', $this->tugasModel->errors());
+        }
+
+        if ($tugasLama['status'] !== $data['status']) {$this->riwayatModel->insert([
+                'id_tugas'          => $id,
+                'id_user'           => $idUser,
+                'status_lama'       => $tugasLama['status'],
+                'status_baru'       => $data['status'],
+                'tanggal_perubahan' => date('Y-m-d H:i:s'),
             ]);
         }
 
-        return redirect()->back()->with('success', 'Status tugas berhasil diperbarui menjadi "' . $statusBaru . '".');
+        return redirect()->to('/tugas')->with('success', 'Tugas berhasil diperbarui.');
     }
 
-    public function delete(int $idTugas)
+    public function delete(int $id)
     {
-        if (! $this->tugasModel->find($idTugas)) {
-            return redirect()->to('/tugas')->with('error', 'Data tugas tidak ditemukan.');
+        $idUser = (int) session()->get('id_user');$tugas  = $this->tugasModel->find($id);
+
+        if ($tugas && (int) $tugas['id_penanggung_jawab'] ===$idUser) {
+            $this->tugasModel->delete($id);
+            return redirect()->to('/tugas')->with('success', 'Tugas berhasil dihapus.');
         }
 
-        $this->tugasModel->delete($idTugas);
-        return redirect()->to('/tugas')->with('success', 'Tugas berhasil dihapus.');
+        return redirect()->to('/tugas')->with('error', 'Tidak dapat menghapus tugas ini.');
+    }
+
+    /**
+     * KHUSUS PENANGGUNG JAWAB: Ubah status tugas secara langsung
+     */
+    public function updateStatus(int $id)
+    {
+        $tugas  =$this->tugasModel->find($id);$idUser = (int) session()->get('id_user');
+
+        if (! $tugas || (int) $tugas['id_penanggung_jawab'] !==$idUser) {
+            return redirect()->back()->with('error', 'Hanya Penanggung Jawab divisi yang dapat mengubah status tugas.');
+        }
+
+        $statusBaru  = (string) $this->request->getPost('status');$validStatus = ['belum', 'proses', 'menunggu_review', 'revisi', 'selesai'];
+        if (! in_array($statusBaru,$validStatus, true)) {
+            return redirect()->back()->with('error', 'Status tidak valid.');
+        }
+
+        if ($tugas['status'] !==$statusBaru) {
+            $this->tugasModel->update($id, ['status' => $statusBaru]);$this->riwayatModel->insert([
+                'id_tugas'          => $id,
+                'id_user'           => $idUser,
+                'status_lama'       => $tugas['status'],
+                'status_baru'       => $statusBaru,
+                'tanggal_perubahan' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Status tugas diperbarui.');
+    }
+
+    /**
+     * KHUSUS ANGGOTA (PELAKSANA): Upload hasil kerja & kirim notif ke PJ
+     */
+    public function uploadHasil(int $idTugas)
+    {
+        $tugas  =$this->tugasModel->find($idTugas);$idUser = (int) session()->get('id_user');
+
+        if (! $tugas || $idUser !== (int)$tugas['id_pelaksana']) {
+            return redirect()->back()->with('error', 'Hanya Pelaksana tugas yang dapat mengunggah hasil pekerjaan.');
+        }
+
+        $rules = [
+            'file_tugas' => [
+                'rules'  => 'uploaded[file_tugas]|max_size[file_tugas,5120]|ext_in[file_tugas,pdf,doc,docx,xls,xlsx,ppt,pptx,zip,rar,jpg,jpeg,png]',
+                'errors' => [
+                    'uploaded' => 'File hasil pekerjaan wajib dipilih.',
+                    'max_size' => 'Ukuran file maksimal 5 MB.',
+                    'ext_in'   => 'Format file harus PDF, Office, ZIP/RAR, atau Gambar.',
+                ],
+            ],
+        ];
+
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $uploadPath = FCPATH . 'uploads/tugas';
+        if (! is_dir($uploadPath)) {
+            mkdir($uploadPath, 0775, true);
+        }
+
+        $file     = $this->request->getFile('file_tugas');$namaBaru = $file->getRandomName();$file->move($uploadPath,$namaBaru);
+
+        $this->pengumpulanModel->insert([
+            'id_tugas'      => $idTugas,
+            'id_user'       => $idUser,
+            'nama_file'     => $namaBaru,
+            'catatan_kerja' => $this->request->getPost('catatan_kerja'),
+            'status_review' => 'menunggu',
+            'tgl_upload'    => date('Y-m-d H:i:s'),
+        ]);
+
+        if ($tugas['status'] !== 'menunggu_review') {$this->tugasModel->update($idTugas, ['status' => 'menunggu_review']);$this->riwayatModel->insert([
+                'id_tugas'          => $idTugas,
+                'id_user'           => $idUser,
+                'status_lama'       => $tugas['status'],
+                'status_baru'       => 'menunggu_review',
+                'tanggal_perubahan' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        // Kirim notifikasi ke Penanggung Jawab bahwa hasil sudah dikumpulkan
+        $this->notifModel->insert([
+            'id_user'  => $tugas['id_penanggung_jawab'],
+            'id_tugas' => $idTugas,
+            'judul'    => 'Hasil Tugas Dikumpulkan',
+            'pesan'    => session()->get('nama') . ' telah mengunggah hasil tugas "' . $tugas['judul'] . '".',
+            'tipe'     => 'info',
+        ]);
+
+        return redirect()->to('/tugas/detail/' . $idTugas)->with('success', 'Hasil pekerjaan berhasil diunggah dan menunggu pemeriksaan.');
+    }
+
+    /**
+     * KHUSUS PENANGGUNG JAWAB: Review hasil kerja, beri feedback, & kirim notif Revisi/ACC
+     */
+    public function reviewHasil(int $idPengumpulan)
+    {
+        $pengumpulan = $this->pengumpulanModel->find($idPengumpulan);
+        if (! $pengumpulan) {
+            return redirect()->to('/tugas')->with('error', 'Data pengumpulan tidak ditemukan.');
+        }
+
+        $tugas  =$this->tugasModel->find($pengumpulan['id_tugas']);$idUser = (int) session()->get('id_user');
+
+        if ($idUser !== (int)$tugas['id_penanggung_jawab']) {
+            return redirect()->back()->with('error', 'Hanya Penanggung Jawab divisi yang dapat memeriksa pekerjaan ini.');
+        }
+
+        $keputusan = (string)$this->request->getPost('status_review');
+        $feedback  = (string)$this->request->getPost('feedback_review');
+
+        if (! in_array($keputusan, ['revisi', 'disetujui'], true)) {
+            return redirect()->back()->with('error', 'Keputusan pemeriksaan tidak valid.');
+        }
+
+        $this->pengumpulanModel->update($idPengumpulan, [
+            'status_review'   => $keputusan,
+            'feedback_review' => $feedback,
+            'tgl_review'      => date('Y-m-d H:i:s'),
+        ]);
+
+        $isAcc           = ($keputusan === 'disetujui');
+        $statusTugasBaru =$isAcc ? 'selesai' : 'revisi';
+
+        if ($tugas['status'] !==$statusTugasBaru) {
+            $this->tugasModel->update($tugas['id_tugas'], ['status' => $statusTugasBaru]);$this->riwayatModel->insert([
+                'id_tugas'          => $tugas['id_tugas'],
+                'id_user'           => $idUser,
+                'status_lama'       => $tugas['status'],
+                'status_baru'       => $statusTugasBaru,
+                'tanggal_perubahan' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        // Kirim notifikasi Revisi atau ACC ke Anggota pelaksana
+        $this->notifModel->insert([
+            'id_user'  => $tugas['id_pelaksana'],
+            'id_tugas' => $tugas['id_tugas'],
+            'judul'    => $isAcc ? 'Tugas Disetujui (ACC)' : 'Tugas Perlu Revisi',
+            'pesan'    => ($isAcc ? 'Selamat! Tugas "' : 'Perlu perbaikan pada tugas "') . $tugas['judul'] . '". Catatan: ' . $feedback,
+            'tipe'     => $isAcc ? 'acc' : 'revisi',
+        ]);
+
+        return redirect()->to('/tugas/detail/' . $tugas['id_tugas'])->with('success', 'Hasil pemeriksaan dan notifikasi berhasil dikirim.');
     }
 }

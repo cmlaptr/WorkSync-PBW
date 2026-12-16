@@ -1,0 +1,607 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --ws-bg: #F5F7FC;
+    --ws-sidebar: #FFFFFF;
+    --ws-card: #FFFFFF;
+    --ws-text-main: #1E2438;
+    --ws-text-muted: #8A94A6;
+    --ws-border: #EDF0F7;
+    --ws-primary: #4B74FF;
+    --ws-primary-soft: #EEF3FF;
+
+    /* Gradien Kartu ala Jiron UI */
+    --grad-purple: linear-gradient(135deg, #9874FF 0%, #B79CFF 100%);
+    --grad-blue: linear-gradient(135deg, #6A98FF 0%, #8EB3FF 100%);
+    --grad-amber: linear-gradient(135deg, #FFB547 0%, #FFD07B 100%);
+    --grad-pink: linear-gradient(135deg, #FF71C1 0%, #FFA1D6 100%);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    background-color: var(--ws-bg) !important;
+    color: var(--ws-text-main);
+    margin: 0;
+    overflow-x: hidden;
+}
+
+/* ================= LAYOUT SHELL ================= */
+.ws-wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* Sidebar Kiri */
+.ws-sidebar {
+    width: 255px;
+    background: var(--ws-sidebar);
+    border-right: 1px solid var(--ws-border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1040;
+    padding: 24px 0 20px;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ws-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px 0 26px;
+    margin-bottom: 28px;
+}
+
+.ws-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    color: var(--ws-text-main);
+}
+
+.ws-brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #8E78FF 0%, #5B8CFF 100%);
+    box-shadow: 0 6px 14px rgba(114, 128, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+}
+
+.ws-brand-text {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+}
+
+/* Tombol X Tutup Sidebar */
+.ws-close-sidebar {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--ws-border);
+    background: #F8FAFD;
+    color: #6E788E;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.ws-close-sidebar:hover {
+    background: #FEE2E2;
+    color: #EF4444;
+    border-color: #FECACA;
+}
+
+/* Backdrop untuk Mobile */
+.ws-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(30, 36, 56, 0.35);
+    backdrop-filter: blur(2px);
+    z-index: 1035;
+}
+
+.ws-backdrop.show {
+    display: block;
+}
+
+.ws-nav-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #B0B8C9;
+    padding: 0 26px;
+    margin: 18px 0 8px;
+}
+
+.ws-nav-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.ws-nav-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 11px 26px;
+    color: #6E788E;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.ws-nav-link i {
+    font-size: 17px;
+    width: 20px;
+    text-align: center;
+}
+
+.ws-nav-link:hover {
+    color: var(--ws-primary);
+    background-color: #F8FAFF;
+}
+
+.ws-nav-link.active {
+    color: var(--ws-text-main);
+    font-weight: 700;
+    background: linear-gradient(90deg, rgba(75, 116, 255, 0.08) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.ws-nav-link.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 4px;
+    border-radius: 0 6px 6px 0;
+    background: var(--ws-primary);
+}
+
+.ws-nav-link.active i {
+    color: var(--ws-primary);
+}
+
+/* Profil User di Bawah Sidebar */
+.ws-sidebar-footer {
+    margin-top: auto;
+    padding: 16px 20px 0;
+    border-top: 1px solid var(--ws-border);
+}
+
+.ws-user-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 14px;
+}
+
+.ws-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--grad-purple);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ws-user-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ws-text-main);
+    line-height: 1.2;
+}
+
+.ws-user-role {
+    font-size: 11.5px;
+    color: var(--ws-text-muted);
+}
+
+.ws-logout-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #EF4444;
+    background: #FEF2F2;
+    text-decoration: none;
+    transition: 0.2s;
+    flex-shrink: 0;
+}
+
+.ws-logout-btn:hover {
+    background: #FEE2E2;
+    color: #DC2626;
+}
+
+/* ================= MAIN AREA & TOPBAR ================= */
+.ws-main {
+    flex: 1;
+    margin-left: 255px;
+    padding: 26px 34px 40px;
+    min-width: 0;
+    transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* State Ketika Sidebar Ditutup di Desktop */
+.ws-wrapper.sidebar-collapsed .ws-sidebar {
+    transform: translateX(-100%);
+}
+
+.ws-wrapper.sidebar-collapsed .ws-main {
+    margin-left: 0;
+}
+
+/* Tombol Buka Sidebar di Topbar */
+.ws-open-sidebar-btn {
+    display: none;
+}
+
+.ws-wrapper.sidebar-collapsed .ws-open-sidebar-btn {
+    display: inline-flex;
+}
+
+.ws-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 26px;
+}
+
+.ws-page-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    margin: 0;
+    color: var(--ws-text-main);
+}
+
+.ws-page-subtitle {
+    font-size: 13px;
+    color: var(--ws-text-muted);
+    margin-top: 2px;
+}
+
+.ws-icon-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 1px solid var(--ws-border);
+    box-shadow: 0 4px 12px rgba(24, 39, 75, 0.04);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #5A647E;
+    position: relative;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.ws-icon-btn:hover {
+    color: var(--ws-primary);
+    transform: translateY(-1px);
+}
+
+/* ================= KARTU GRADIEN & BENTO CARDS ================= */
+.ws-stat-card {
+    border-radius: 18px;
+    padding: 20px 22px;
+    color: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(31, 41, 55, 0.08);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    height: 100%;
+}
+
+.ws-stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 28px rgba(31, 41, 55, 0.12);
+}
+
+.ws-stat-purple { background: var(--grad-purple); }
+.ws-stat-blue   { background: var(--grad-blue); }
+.ws-stat-amber  { background: var(--grad-amber); }
+.ws-stat-pink   { background: var(--grad-pink); }
+
+.ws-stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.ws-stat-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+
+.ws-stat-value {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 4px;
+}
+
+.ws-stat-label {
+    font-size: 14px;
+    font-weight: 600;
+    opacity: 0.95;
+}
+
+.ws-stat-desc {
+    font-size: 12px;
+    opacity: 0.82;
+    margin-top: 2px;
+}
+
+.ws-stat-bar {
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.28);
+    margin-top: 16px;
+    overflow: hidden;
+}
+
+.ws-stat-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.85);
+}
+
+/* Kartu Putih Bersih */
+.ws-card {
+    background: var(--ws-card);
+    border: 1px solid var(--ws-border);
+    border-radius: 18px;
+    box-shadow: 0 6px 24px rgba(149, 157, 165, 0.06);
+    padding: 22px 24px;
+}
+
+.ws-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.ws-card-title {
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ws-text-main);
+    margin: 0;
+}
+
+/* Tabel Modern */
+.ws-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.ws-table thead th {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--ws-text-muted);
+    background: #F8FAFD;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-table thead th:first-child { border-radius: 12px 0 0 12px; }
+.ws-table thead th:last-child  { border-radius: 0 12px 12px 0; }
+
+.ws-table tbody td {
+    padding: 14px 16px;
+    font-size: 13.5px;
+    vertical-align: middle;
+    border-bottom: 1px solid #F2F4F9;
+    color: var(--ws-text-main);
+}
+
+.ws-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.ws-table tbody tr:hover td {
+    background-color: #FAFBFD;
+}
+
+.ws-table tbody tr.ws-row-late td {
+    background-color: #FFF7F7;
+}
+
+/* Avatar Inisial Bulat */
+.ws-pill-initial {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* Soft Status Badges */
+.ws-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ws-badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.ws-badge-purple { background: #F2ECFF; color: #7C4DFF; }
+.ws-badge-blue   { background: #EBF2FF; color: #3B76FF; }
+.ws-badge-amber  { background: #FFF5E5; color: #E08B12; }
+.ws-badge-pink   { background: #FFEBF6; color: #E03E96; }
+.ws-badge-green  { background: #E8F8F0; color: #16A34A; }
+.ws-badge-red    { background: #FEECEC; color: #DC2626; }
+.ws-badge-gray   { background: #F1F4F9; color: #64748B; }
+
+/* ================= RESPONSIF TABLET & MOBILE (ANDROID / IOS) ================= */
+@media (max-width: 991.98px) {
+    .ws-sidebar {
+        transform: translateX(-100%);
+        width: 260px;
+        max-width: 82vw;
+    }
+    .ws-sidebar.show {
+        transform: translateX(0);
+    }
+    .ws-main {
+        margin-left: 0 !important;
+        padding: 18px 16px 36px;
+        width: 100%;
+    }
+    .ws-open-sidebar-btn {
+        display: inline-flex !important;
+        flex-shrink: 0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    /* Topbar & Judul Halaman */
+    .ws-topbar {
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+    .ws-page-title {
+        font-size: 18px;
+        line-height: 1.25;
+    }
+    .ws-page-subtitle {
+        font-size: 11.5px;
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .ws-icon-btn {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+    }
+
+    /* Kartu Bento & Header Kartu (Perbaikan Tombol "Lihat Semua") */
+    .ws-card {
+        padding: 16px;
+        border-radius: 16px;
+    }
+    .ws-card-header {
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .ws-card-header .btn,
+    .ws-card-header a.btn {
+        white-space: nowrap !important;
+        flex-shrink: 0;
+        font-size: 12px !important;
+        padding: 6px 14px !important;
+        border-radius: 99px !important;
+    }
+    .ws-card-title {
+        font-size: 15px;
+    }
+
+    /* Kartu Statistik Gradien */
+    .ws-stat-card {
+        padding: 16px 18px;
+        border-radius: 16px;
+    }
+    .ws-stat-value {
+        font-size: 26px;
+    }
+    .ws-stat-label {
+        font-size: 13px;
+    }
+
+    /* Tabel Responsif agar tidak patah per kata & tidak menggeser halaman */
+    .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 12px;
+    }
+    .ws-table thead th,
+    .ws-table tbody td {
+        padding: 10px 12px;
+        font-size: 12.5px;
+        white-space: nowrap;
+    }
+    /* Khusus kolom judul tugas tetap boleh 2 baris agar nyaman dibaca */
+    .ws-table tbody td:first-child {
+        white-space: normal;
+        min-width: 170px;
+    }
+
+    /* Dropdown Notifikasi agar pas di layar Android */
+    .ws-topbar .dropdown-menu {
+        width: calc(100vw - 32px) !important;
+        max-width: 340px;
+        right: 0 !important;
+        left: auto !important;
+    }
+
+    /* Detail Tugas Banner */
+    .ws-detail-banner {
+        padding: 18px;
+        border-radius: 16px;
+    }
+    .ws-detail-banner h3 {
+        font-size: 18px;
+    }
+}
