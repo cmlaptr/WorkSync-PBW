@@ -1,6 +1,6 @@
 services:
   db:
-    image: mysql:8.4 / mariadb:10.11 (pilih antara mysql atau mariadb, lalu isi sesuai versinya)
+    image: mysql:8.4
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
