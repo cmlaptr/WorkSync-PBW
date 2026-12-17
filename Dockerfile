@@ -33,4 +33,8 @@ RUN composer install --no-dev --optimize-autoloader \
     && chown -R www-data:www-data writable \
     && chmod -R 775 writable
 
+RUN mkdir -p /var/www/html/public/uploads/tugas \
+    && chown -R www-data:www-data /var/www/html/public/uploads \
+    && chmod -R 775 /var/www/html/public/uploads
+
 EXPOSE 80
